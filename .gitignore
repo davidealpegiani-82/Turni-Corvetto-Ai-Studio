@@ -1,6 +1,6 @@
 node_modules/
 build/
-dist/
+# dist (deployed prebuilt for GitHub Pages)/
 coverage/
 .DS_Store
 *.log

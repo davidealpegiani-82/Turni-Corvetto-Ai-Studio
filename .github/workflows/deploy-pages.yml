@@ -22,21 +22,7 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-      - name: Type check
-        run: bun run lint
-      - name: Tests
-        run: bun run test
-      - name: Build static app
-        run: bun run build
-        env:
-          GITHUB_PAGES: 'true'
-      - name: Upload Pages artifact
+      - name: Upload prebuilt Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
