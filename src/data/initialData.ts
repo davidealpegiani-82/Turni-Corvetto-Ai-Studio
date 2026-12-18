@@ -313,7 +313,7 @@ export const defaultRules: RulesConfig = {
 export function createDefaultAppData(): AppData {
   return {
     title: "CORVETTO",
-    appVersion: "9.4.8",
+    appVersion: "9.4.9",
     updatedAt: Date.now(),
     updatedBy: "system_init",
     updatedRevision: 1,
