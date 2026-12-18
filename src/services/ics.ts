@@ -1,5 +1,5 @@
 import { BranchEvent, AppData, LeaveRequest } from '../types/turni';
-import { getWeekInfo } from './engine';
+import { getWeekInfo, getWeekKey } from './engine';
 
 function icsEscape(value: string | number | null | undefined): string {
   return String(value ?? '')
@@ -141,7 +141,7 @@ export function formatEventWhatsAppText(e: BranchEvent, workerNamesMap: Record<s
 
 export function buildWeeklyFullICS(appData: AppData, currentDate: Date): string {
   const weekInfo = getWeekInfo(currentDate);
-  const weekKey = `${currentDate.getFullYear()}-W${weekInfo.weekNo}`;
+  const weekKey = getWeekKey(currentDate);
   const monday = new Date(weekInfo.monday);
 
   const eventsThisWeek = (appData.events || []).filter(e => {

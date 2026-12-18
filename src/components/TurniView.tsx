@@ -12,6 +12,7 @@ import {
 import { AppData, DayShift } from '../types/turni';
 import {
   getWeekInfo,
+  getWeekKey,
   countableDayHours,
   isRestStatus,
   isFullDayAbsence,
@@ -64,7 +65,7 @@ export const TurniView: React.FC<TurniViewProps> = ({
   const [viewMode, setViewMode] = useState<'table' | 'cards' | 'timeline' | 'auto'>('table');
 
   const weekInfo = getWeekInfo(currentDate);
-  const weekKey = `${currentDate.getFullYear()}-W${weekInfo.weekNo}`;
+  const weekKey = getWeekKey(currentDate); // ISO week year (giovedì), non l'anno di currentDate
   const daysNames = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
 
   const coverageList = React.useMemo(() => {

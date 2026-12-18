@@ -1,7 +1,7 @@
 import { AppData, Worker, RulesConfig, PresetShift, ShiftStatus, NotePreset } from '../types/turni';
 
 /** Versione build UI (indipendente dal cloud) */
-export const BUILD_VERSION = '9.4.10';
+export const BUILD_VERSION = '9.4.11';
 import { official25OperationalRules } from './operationalRulesData';
 
 export const initialWorkers: Worker[] = [
