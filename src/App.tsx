@@ -277,10 +277,36 @@ export default function App() {
             : 'system_equipment_qualification_migration';
           incomingData.updatedRevision = (incomingData.updatedRevision || 0) + 1;
         }
+        // Proteggi settimane locali più recenti/non vuote da uno snapshot cloud più vecchio o vuoto
+        try {
+          const local = appDataRef.current;
+          const remoteRev = Number(incomingData.updatedRevision || 0);
+          const localRev = Number(local?.updatedRevision || 0);
+          if (local?.weeks && incomingData.weeks) {
+            Object.keys(local.weeks).forEach((wk) => {
+              const localWeek = local.weeks[wk] || {};
+              const remoteWeek = incomingData.weeks[wk] || {};
+              const localCells = Object.values(localWeek).reduce((n: number, days: any) => {
+                if (!days || typeof days !== 'object') return n;
+                return n + Object.values(days).filter((c: any) => c && (c.mIn || c.pIn || c.status)).length;
+              }, 0);
+              const remoteCells = Object.values(remoteWeek).reduce((n: number, days: any) => {
+                if (!days || typeof days !== 'object') return n;
+                return n + Object.values(days).filter((c: any) => c && (c.mIn || c.pIn || c.status)).length;
+              }, 0);
+              // Se locale ha turni e cloud è vuoto/scarso e non è chiaramente più nuovo, tieni il locale
+              if (localCells > 0 && remoteCells === 0 && remoteRev <= localRev) {
+                incomingData.weeks[wk] = localWeek;
+              }
+            });
+          }
+        } catch (eProtect) {
+          console.warn('week protect', eProtect);
+        }
         appDataRef.current = incomingData;
         setAppData({
           ...incomingData,
-          appVersion: incomingData.appVersion && incomingData.appVersion >= '9.4.6' ? incomingData.appVersion : '9.4.6'
+          appVersion: incomingData.appVersion && incomingData.appVersion >= '9.4.7' ? incomingData.appVersion : '9.4.7'
         });
 
         if (operationalMigrationChanged && meta.changeType !== 'offline_cache') {
@@ -375,27 +401,34 @@ export default function App() {
     });
   };
   // 1. Modifica Cella Turno Singola
-  const handleSaveDay = (workerId: string, dayIdx: number, data: DayShift) => {
-    const weekKey = getWeekKey(currentDate);
+  const handleSaveDay = (workerId: string, dayIdx: number, data: DayShift, dateObj?: Date) => {
+    // Usa la data del giorno modificato (non solo currentDate) per evitare
+    // settimane a cavallo d'anno o navigazione disallineata.
+    const weekKey = getWeekKey(dateObj || currentDate);
     const savePromise = updateAppDataAuthoritative(
       (prev) => {
+        if (!prev.weeks) prev.weeks = {};
         if (!prev.weeks[weekKey]) prev.weeks[weekKey] = {};
         if (!prev.weeks[weekKey][workerId]) prev.weeks[weekKey][workerId] = {};
-        prev.weeks[weekKey][workerId][dayIdx] = { ...data, manualEdit: true, manualException: true, generated: false };
+        // Chiavi giorno numeriche e stringa (compat Firebase)
+        const cell = { ...data, manualEdit: true, manualException: true, generated: false, clearedByUser: false };
+        prev.weeks[weekKey][workerId][dayIdx] = cell;
+        prev.weeks[weekKey][workerId][String(dayIdx) as any] = cell;
         return prev;
       },
       'edit_shift',
-      `Modificato turno per ${appData.workers.find(w => w.id === workerId)?.name || 'collaboratore'}`
+      `Modificato turno per ${appData.workers.find(w => w.id === workerId)?.name || 'collaboratore'} (${weekKey} g${dayIdx})`
     );
     notifyCloudSave(savePromise, 'Turno Salvato', 'Firebase ha confermato il salvataggio e la sincronizzazione.');
   };
 
-  const handleClearDay = (workerId: string, dayIdx: number) => {
-    const weekKey = getWeekKey(currentDate);
+  const handleClearDay = (workerId: string, dayIdx: number, dateObj?: Date) => {
+    const weekKey = getWeekKey(dateObj || currentDate);
     updateAppDataAuthoritative(
       (prev) => {
         if (prev.weeks[weekKey]?.[workerId]) {
           delete prev.weeks[weekKey][workerId][dayIdx];
+          delete prev.weeks[weekKey][workerId][String(dayIdx) as any];
         }
         return prev;
       },
@@ -506,7 +539,20 @@ export default function App() {
         // Anche se una cella è stata modificata dopo la prima verifica, il merge
         // restituisce già la settimana aggiornata con quelle celle preservate.
         // Le altre celle della proposta vengono comunque applicate.
+        if (!prev.weeks) prev.weeks = {};
         prev.weeks[weekKey] = latestMerge.week;
+        // Normalizza indici giorno numerici (Firebase a volte serializza in modo strano)
+        try {
+          Object.keys(prev.weeks[weekKey] || {}).forEach((wid) => {
+            const days = prev.weeks[weekKey][wid] || {};
+            Object.keys(days).forEach((dk) => {
+              const di = parseInt(dk, 10);
+              if (!isNaN(di) && days[dk] && !prev.weeks[weekKey][wid][di]) {
+                prev.weeks[weekKey][wid][di] = days[dk];
+              }
+            });
+          });
+        } catch (_) {}
         const officeSatWorker = proposal.meta?.actualOfficeSatId || proposal.meta?.nextUfficioId;
         if (officeSatWorker) prev.rules.lastSaturdayUfficioId = officeSatWorker;
         if (emergencyWarehouseOverride) {

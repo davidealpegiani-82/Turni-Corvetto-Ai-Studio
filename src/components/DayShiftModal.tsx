@@ -12,8 +12,8 @@ interface DayShiftModalProps {
   dayIdx: number | null;
   dateObj: Date | null;
   appData: AppData;
-  onSaveDay: (workerId: string, dayIdx: number, data: DayShift) => void;
-  onClearDay: (workerId: string, dayIdx: number) => void;
+  onSaveDay: (workerId: string, dayIdx: number, data: DayShift, dateObj?: Date) => void;
+  onClearDay: (workerId: string, dayIdx: number, dateObj?: Date) => void;
   onCopyPreviousDay: (workerId: string, dayIdx: number) => void;
   onOpenEventDetails?: (eventId: string) => void;
   onOpenRolDetails?: (rolData: any) => void;
@@ -240,7 +240,7 @@ const DayShiftModalContent: React.FC<ActiveDayShiftModalProps> = ({
   };
 
   const handleClear = () => {
-    onClearDay(workerId, dayIdx);
+    onClearDay(workerId, dayIdx, dateObj);
     onClose();
   };
 
