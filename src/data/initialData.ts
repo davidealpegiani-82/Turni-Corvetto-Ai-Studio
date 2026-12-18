@@ -1,4 +1,7 @@
 import { AppData, Worker, RulesConfig, PresetShift, ShiftStatus, NotePreset } from '../types/turni';
+
+/** Versione build UI (indipendente dal cloud) */
+export const BUILD_VERSION = '9.4.10';
 import { official25OperationalRules } from './operationalRulesData';
 
 export const initialWorkers: Worker[] = [
@@ -313,7 +316,7 @@ export const defaultRules: RulesConfig = {
 export function createDefaultAppData(): AppData {
   return {
     title: "CORVETTO",
-    appVersion: "9.4.9",
+    appVersion: BUILD_VERSION,
     updatedAt: Date.now(),
     updatedBy: "system_init",
     updatedRevision: 1,

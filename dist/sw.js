@@ -1,28 +1,21 @@
-// Service Worker per Turni Corvetto — compatibile con GitHub Pages e sottopercorsi.
+// Service Worker Turni Corvetto — network-first, cache aggressiva invalidata
 const APP_BASE = new URL('./', self.registration.scope).pathname;
-const CACHE_NAME = 'turni-corvetto-static-v2';
-const ASSETS_TO_CACHE = [
-  APP_BASE,
-  `${APP_BASE}index.html`,
-  `${APP_BASE}manifest.webmanifest`,
-  `${APP_BASE}icon.svg`,
-  `${APP_BASE}icon-192.png`,
-  `${APP_BASE}icon-512.png`
-];
+const CACHE_NAME = 'turni-corvetto-static-v10';
 
 self.addEventListener('install', event => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS_TO_CACHE).catch(err => {
-    console.warn('[PWA] Cache iniziale parziale:', err);
-  })));
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.map(k => caches.delete(k)));
+  })());
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys => Promise.all(
-      keys.filter(key => key.startsWith('turni-corvetto-') && key !== CACHE_NAME).map(key => caches.delete(key))
-    )).then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', event => {
@@ -30,17 +23,24 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(APP_BASE)) return;
 
+  // HTML e JS: sempre rete, niente cache stale
+  const isNav = event.request.mode === 'navigate';
+  const isCode = /\.(js|css|html|webmanifest)(\?|$)/.test(url.pathname) || isNav;
+
+  if (isCode) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' }).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   event.respondWith(
     fetch(event.request).then(response => {
-      if (response && response.status === 200) {
+      if (response && response.status === 200 && response.type === 'basic') {
         const copy = response.clone();
         event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)));
       }
       return response;
-    }).catch(() => caches.match(event.request).then(cached => {
-      if (cached) return cached;
-      if (event.request.mode === 'navigate') return caches.match(`${APP_BASE}index.html`);
-      return undefined;
-    }))
+    }).catch(() => caches.match(event.request))
   );
 });

@@ -26,7 +26,7 @@ import { TodayBranchDashboard } from './components/TodayBranchDashboard';
 import { QuickSwapModal } from './components/QuickSwapModal';
 import { GlassAtmosphereModal, GlassIntensity, GlassAura } from './components/GlassAtmosphereModal';
 
-import { createDefaultAppData, migrateCorvettoEquipmentQualifications, migrateSantomauroToDrigoRotation } from './data/initialData';
+import { createDefaultAppData, migrateCorvettoEquipmentQualifications, migrateSantomauroToDrigoRotation, BUILD_VERSION } from './data/initialData';
 import {
   AppData,
   DayShift,
@@ -306,7 +306,7 @@ export default function App() {
         appDataRef.current = incomingData;
         setAppData({
           ...incomingData,
-          appVersion: incomingData.appVersion && incomingData.appVersion >= '9.4.9' ? incomingData.appVersion : '9.4.9'
+          appVersion: BUILD_VERSION
         });
 
         if (operationalMigrationChanged && meta.changeType !== 'offline_cache') {
@@ -366,6 +366,7 @@ export default function App() {
       next.updatedAt = Date.now();
       next.updatedBy = socketManager.getClientId();
       next.updatedRevision = (next.updatedRevision || 0) + 1;
+      next.appVersion = BUILD_VERSION;
       appDataRef.current = next;
       setAppData(next);
 
@@ -586,12 +587,39 @@ export default function App() {
     }
 
     phase = 'completamento';
+    // Verifica che i turni siano davvero in memoria sulla weekKey corretta
+    const verifyWeek = appDataRef.current.weeks?.[weekKey] || {};
+    let filled = 0;
+    Object.values(verifyWeek).forEach((days: any) => {
+      if (!days) return;
+      Object.values(days).forEach((c: any) => {
+        if (c && (c.mIn || c.pIn || c.status)) filled++;
+      });
+    });
+    if (filled === 0 && merge.appliedCells > 0) {
+      // Recovery: riscrive forzatamente la proposta
+      updateAppDataAuthoritative((prev) => {
+        if (!prev.weeks) prev.weeks = {};
+        prev.weeks[weekKey] = proposal.week;
+        prev.appVersion = BUILD_VERSION;
+        return prev;
+      }, 'apply_proposal_recovery', `Recovery turni ${weekKey}`);
+    }
     setProposalApplyFeedback(null);
     setProposal(null);
     const warningCount = validation.findings.filter(f => f.severity === 'warning').length;
+    const filledAfter = (() => {
+      const w = appDataRef.current.weeks?.[weekKey] || {};
+      let n = 0;
+      Object.values(w).forEach((days: any) => {
+        if (!days) return;
+        Object.values(days).forEach((c: any) => { if (c && (c.mIn || c.pIn || c.status)) n++; });
+      });
+      return n;
+    })();
     showToast(
       emergencyWarehouseOverride ? '⚠️ Proposta applicata con anomalie' : 'Proposta applicata e sincronizzata',
-      `Settimana ${weekInfo.weekNo}: ${merge.appliedCells} celle aggiornate, ${merge.preservedCells.length} celle protette, ${validation.checkedSlots} fasce controllate, ${validation.coverageGaps} carenze, ${warningCount} avvisi. Turni salvati e sincronizzati su Firebase.`,
+      `Settimana ${weekInfo.weekNo} (${weekKey}): ${merge.appliedCells} celle aggiornate, ${filledAfter} celle piene in tabella, ${merge.preservedCells.length} protette, ${validation.coverageGaps} carenze. Sync Firebase ok.`,
       emergencyWarehouseOverride ? 'warn' : 'info'
     );
     } catch (error) {
@@ -1272,7 +1300,7 @@ export default function App() {
       {/* Header Applicazione */}
       <Header
         title={appData.title}
-        appVersion={appData.appVersion}
+        appVersion={BUILD_VERSION}
         onEditTitle={() => setEditTitleModal({ open: true, title: appData.title })}
         activeView={activeView}
         setActiveView={setActiveView}
