@@ -306,7 +306,7 @@ export default function App() {
         appDataRef.current = incomingData;
         setAppData({
           ...incomingData,
-          appVersion: incomingData.appVersion && incomingData.appVersion >= '9.4.7' ? incomingData.appVersion : '9.4.7'
+          appVersion: incomingData.appVersion && incomingData.appVersion >= '9.4.8' ? incomingData.appVersion : '9.4.8'
         });
 
         if (operationalMigrationChanged && meta.changeType !== 'offline_cache') {

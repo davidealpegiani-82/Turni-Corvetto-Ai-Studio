@@ -53,3 +53,39 @@ export function getItalianHoliday(date: Date): ItalianHoliday | null {
   }
   return null;
 }
+
+
+/**
+ * Chiusure filiale oltre le festività di calendario.
+ * - Ponte Capodanno: se Capodanno cade di venerdì, il sabato 2 gennaio la filiale resta chiusa.
+ * - closedDates in rules (YYYY-MM-DD) per chiusure manuali/ponte aziendali.
+ */
+export function getBranchClosure(
+  date: Date,
+  closedDates?: string[]
+): ItalianHoliday | null {
+  const calendar = getItalianHoliday(date);
+  if (calendar) return calendar;
+
+  const y = date.getFullYear();
+  const m = date.getMonth();
+  const d = date.getDate();
+  const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+  if (closedDates && closedDates.includes(key)) {
+    return { name: 'Chiusura filiale', type: 'aziendale' };
+  }
+
+  // Ponte Capodanno: 2 gennaio se l'1 è Capodanno (sempre) e oggi è sabato
+  // oppure in generale il 2 gennaio come chiusura commerciale di ponte quando Capodanno è ven/sab.
+  if (m === 0 && d === 2) {
+    const capodanno = new Date(y, 0, 1);
+    const capDow = capodanno.getDay(); // 0 dom ... 5 ven 6 sab
+    // Venerdì (5) o Giovedì (4): ponte tipico sul sabato 2
+    if (capDow === 5 || capDow === 4) {
+      return { name: 'Ponte Capodanno', type: 'aziendale' };
+    }
+  }
+
+  return null;
+}

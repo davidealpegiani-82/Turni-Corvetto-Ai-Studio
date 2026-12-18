@@ -1,5 +1,5 @@
 import type { AppData, DayShift, WeekShifts, Worker } from '../types/turni';
-import { getItalianHoliday } from './holidays';
+import { getItalianHoliday, getBranchClosure } from './holidays';
 
 export type CoverageArea = 'warehouse' | 'office';
 export type ValidationSeverity = 'error' | 'warning';
@@ -16,6 +16,7 @@ export interface CoveragePolicy {
   slotMinutes?: number;
   minimumRestMinutes?: number;
   weekStartDate?: string;
+  closedDates?: string[];
   checkSkillsAtOpening?: boolean;
 }
 
@@ -97,6 +98,7 @@ export function policyFromAppData(appData: AppData, weekStartDate?: string): Cov
     slotMinutes: 30,
     minimumRestMinutes: positive(rules?.minimumRestMinutes, 660),
     weekStartDate,
+    closedDates: Array.isArray(rules?.closedDates) ? rules.closedDates as string[] : [],
     checkSkillsAtOpening: true
   };
 }
@@ -188,7 +190,7 @@ export function validateWeekV2(
     if (dayDate && !Number.isNaN(dayDate.getTime())) {
       dayDate.setDate(dayDate.getDate() + day);
     }
-    const isCalendarHoliday = !!(dayDate && getItalianHoliday(dayDate));
+    const isCalendarHoliday = !!(dayDate && getBranchClosure(dayDate, policy.closedDates));
     if (isCalendarHoliday || allSelectedWorkersClosed) continue;
 
     const isSaturday = day === 5;

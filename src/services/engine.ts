@@ -1364,18 +1364,39 @@ export function generateAutoProposal(
   const monday = weekKeyToMonday(weekKey);
   const holidaysInWeek: Array<{ dayIdx: number; date: string; name: string }> = [];
 
+  // Festività di calendario + chiusure filiale (ponte Capodanno, closedDates regole)
+  const closedDates = (rules as any).closedDates as string[] | undefined;
   for (let d = 0; d <= 5; d++) {
     const curDate = new Date(monday);
     curDate.setDate(curDate.getDate() + d);
     const holName = getHolidayForDate(curDate);
     if (holName) {
       holidaysInWeek.push({ dayIdx: d, date: localDateKey(curDate), name: holName });
+      continue;
+    }
+    // Ponte Capodanno / chiusure aziendali
+    const y = curDate.getFullYear();
+    const m = curDate.getMonth();
+    const day = curDate.getDate();
+    const key = localDateKey(curDate);
+    if (closedDates && closedDates.includes(key)) {
+      holidaysInWeek.push({ dayIdx: d, date: key, name: 'Chiusura filiale' });
+      continue;
+    }
+    // 2 gennaio: ponte se Capodanno è gio/ven
+    if (m === 0 && day === 2) {
+      const capDow = new Date(y, 0, 1).getDay();
+      if (capDow === 4 || capDow === 5) {
+        holidaysInWeek.push({ dayIdx: d, date: key, name: 'Ponte Capodanno' });
+      }
     }
   }
 
   const numWeekdayHolidays = holidaysInWeek.filter(h => h.dayIdx <= 4).length;
+  const saturdayClosed = holidaysInWeek.some(h => h.dayIdx === 5);
+  // Sabato chiuso (festività o ponte): non conta ore sabato; i feriali restano a nastro 8h
   const targetWeeklyHours = Math.max(0, 40 - (numWeekdayHolidays * 8));
-  const isSaturdayHoliday = holidaysInWeek.some(h => h.dayIdx === 5);
+  const isSaturdayHoliday = saturdayClosed;
 
   if (holidaysInWeek.length > 0) {
     const listStr = holidaysInWeek.map(h => `${dayNames[h.dayIdx]}: ${h.name}`).join(' · ');
@@ -1532,9 +1553,9 @@ export function generateAutoProposal(
     edgeCaseDecisions.push({
       id: 'ec-sat-office-holiday',
       category: 'sabato_ufficio',
-      title: 'Sabato Chiuso per Festività',
-      detail: `Il sabato cade in un giorno festivo (${holidaysInWeek.find(h => h.dayIdx === 5)?.name}).`,
-      actionTaken: 'Nessun turno assegnato. Filiale interamente chiusa.',
+      title: 'Sabato Chiuso (Festività o Ponte)',
+      detail: `Il sabato la filiale è chiusa (${holidaysInWeek.find(h => h.dayIdx === 5)?.name || 'chiusura'}).`,
+      actionTaken: 'Nessun turno sabato. Filiale chiusa; nastro Lun-Ven ricalcolato senza ore del sabato.',
       affectedWorkers: rules.sabatoUfficioIds,
       status: 'handled'
     });

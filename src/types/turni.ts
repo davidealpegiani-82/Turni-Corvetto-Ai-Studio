@@ -153,6 +153,8 @@ export interface NotePreset {
 }
 
 export interface RulesConfig {
+  /** Date YYYY-MM-DD di chiusura filiale (ponte, inventari, ecc.) */
+  closedDates?: string[];
   sabatoUfficioIds: string[];
   magPairA: string[];
   magPairB: string[];

@@ -304,6 +304,7 @@ export const defaultRules: RulesConfig = {
   officeOpeningBackupIds: ["w_2", "w_3"],
   afternoonLeaveLunchPolicy: "keep_lunch_hour",
   contingencyStrategy: "equal_40h_shift_swap",
+  closedDates: [],
   sabatistaRotationRuleEnabled: true,
   severinDynamicLunchRuleEnabled: true,
   operationalRules: official25OperationalRules
@@ -312,7 +313,7 @@ export const defaultRules: RulesConfig = {
 export function createDefaultAppData(): AppData {
   return {
     title: "CORVETTO",
-    appVersion: "9.4.7",
+    appVersion: "9.4.8",
     updatedAt: Date.now(),
     updatedBy: "system_init",
     updatedRevision: 1,
