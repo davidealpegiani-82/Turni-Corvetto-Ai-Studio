@@ -413,7 +413,6 @@ export default function App() {
         // Chiavi giorno numeriche e stringa (compat Firebase)
         const cell = { ...data, manualEdit: true, manualException: true, generated: false, clearedByUser: false };
         prev.weeks[weekKey][workerId][dayIdx] = cell;
-        prev.weeks[weekKey][workerId][String(dayIdx) as any] = cell;
         return prev;
       },
       'edit_shift',
@@ -428,7 +427,6 @@ export default function App() {
       (prev) => {
         if (prev.weeks[weekKey]?.[workerId]) {
           delete prev.weeks[weekKey][workerId][dayIdx];
-          delete prev.weeks[weekKey][workerId][String(dayIdx) as any];
         }
         return prev;
       },
@@ -547,8 +545,9 @@ export default function App() {
             const days = prev.weeks[weekKey][wid] || {};
             Object.keys(days).forEach((dk) => {
               const di = parseInt(dk, 10);
-              if (!isNaN(di) && days[dk] && !prev.weeks[weekKey][wid][di]) {
-                prev.weeks[weekKey][wid][di] = days[dk];
+              const cell = (days as Record<string, typeof days[number]>)[dk];
+              if (!isNaN(di) && cell && !prev.weeks[weekKey][wid][di]) {
+                prev.weeks[weekKey][wid][di] = cell;
               }
             });
           });
