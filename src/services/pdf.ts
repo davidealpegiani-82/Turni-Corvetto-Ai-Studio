@@ -5,7 +5,8 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 import autoTable from 'jspdf-autotable';
 import { AppData, LeaveRequest, BranchEvent } from '../types/turni';
-import { findWorkerSignature } from '../assets/signatures';;
+import { findWorkerSignature } from '../assets/signatures';
+import { DAVIDE_SIGNATURE } from '../assets/davideSignature';;
 import { getWeekInfo, getWeekKey, localDateKey, formatCellShort } from './engine';
 import { CENTROEDILE_LOGO_BASE64 } from '../constants/logo';
 
@@ -645,7 +646,8 @@ export function buildLeaveRequestPDF(req: LeaveRequest, workerName: string, titl
 
   // Firma del Dipendente: se il collaboratore ha una firma precaricata (es. Santomauro),
   // la disegna sulla riga; altrimenti lascia lo spazio per la firma a mano.
-  const signatureDataUrl = signatureDataUrlOverride || findWorkerSignature(workerName);
+  const normalizedWorkerName = (workerName || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toUpperCase();
+  const signatureDataUrl = signatureDataUrlOverride || findWorkerSignature(workerName) || (normalizedWorkerName.includes('DAVIDE') || normalizedWorkerName.includes('ALPEGIANI') ? DAVIDE_SIGNATURE : null);
   doc.text('Firma del Dipendente:', margin, y);
   if (signatureDataUrl) {
     try {
@@ -670,7 +672,15 @@ export function buildLeaveRequestPDF(req: LeaveRequest, workerName: string, titl
   }
   y += 18;
 
-  doc.text('Firma del Responsabile: _______________________________________', margin, y);
+  doc.text('Firma del Responsabile:', margin, y);
+  try {
+    doc.addImage(DAVIDE_SIGNATURE, 'PNG', margin + 43, y - 12, 48, 16);
+    doc.setDrawColor(180, 185, 195);
+    doc.setLineWidth(0.3);
+    doc.line(margin + 42, y + 1, pageW - margin, y + 1);
+  } catch (err) {
+    doc.text('_______________________________________', margin + 42, y);
+  }
   y += 24; // Debitamente distanziato sotto alle firme
 
   const formattedRequestDate = formatDateItalian(req.requestDate || new Date().toISOString().slice(0, 10));
