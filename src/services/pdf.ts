@@ -673,12 +673,16 @@ export function buildLeaveRequestPDF(req: LeaveRequest, workerName: string, titl
   y += 18;
 
   doc.text('Firma del Responsabile:', margin, y);
-  try {
-    doc.addImage(DAVIDE_SIGNATURE, 'PNG', margin + 43, y - 12, 48, 16);
-    doc.setDrawColor(180, 185, 195);
-    doc.setLineWidth(0.3);
-    doc.line(margin + 42, y + 1, pageW - margin, y + 1);
-  } catch (err) {
+  if (!normalizedWorkerName.includes('DAVIDE') && !normalizedWorkerName.includes('ALPEGIANI')) {
+    try {
+      doc.addImage(DAVIDE_SIGNATURE, 'PNG', margin + 43, y - 12, 48, 16);
+      doc.setDrawColor(180, 185, 195);
+      doc.setLineWidth(0.3);
+      doc.line(margin + 42, y + 1, pageW - margin, y + 1);
+    } catch (err) {
+      doc.text('_______________________________________', margin + 42, y);
+    }
+  } else {
     doc.text('_______________________________________', margin + 42, y);
   }
   y += 24; // Debitamente distanziato sotto alle firme
