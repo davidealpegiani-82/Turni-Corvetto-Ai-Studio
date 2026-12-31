@@ -646,7 +646,7 @@ export function buildLeaveRequestPDF(req: LeaveRequest, workerName: string, titl
 
   // Firma del Dipendente: se il collaboratore ha una firma precaricata (es. Santomauro),
   // la disegna sulla riga; altrimenti lascia lo spazio per la firma a mano.
-  const normalizedWorkerName = (workerName || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toUpperCase();
+  const normalizedWorkerName = (workerName || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   const signatureDataUrl = signatureDataUrlOverride || findWorkerSignature(workerName) || (normalizedWorkerName.includes('DAVIDE') || normalizedWorkerName.includes('ALPEGIANI') ? DAVIDE_SIGNATURE : null);
   doc.text('Firma del Dipendente:', margin, y);
   if (signatureDataUrl) {
