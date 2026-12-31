@@ -5,6 +5,7 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 import autoTable from 'jspdf-autotable';
 import { AppData, LeaveRequest, BranchEvent } from '../types/turni';
+import { findWorkerSignature } from '../assets/signatures';;
 import { getWeekInfo, getWeekKey, localDateKey, formatCellShort } from './engine';
 import { CENTROEDILE_LOGO_BASE64 } from '../constants/logo';
 
@@ -492,7 +493,7 @@ export function formatHoursLabel(hours?: number | null): string {
 }
 
 // Modulo PDF Richiesta Ferie e Permessi Facsimile CENTROEDILE
-export function buildLeaveRequestPDF(req: LeaveRequest, workerName: string, title = 'Corvetto'): jsPDF {
+export function buildLeaveRequestPDF(req: LeaveRequest, workerName: string, title = 'Corvetto', signatureDataUrlOverride?: string | null): jsPDF {
   const doc = new jsPDF('portrait', 'mm', 'a4');
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 20;
@@ -642,7 +643,31 @@ export function buildLeaveRequestPDF(req: LeaveRequest, workerName: string, titl
   doc.setFontSize(11);
   doc.setTextColor(15, 23, 42);
 
-  doc.text('Firma del Dipendente: _________________________________________', margin, y);
+  // Firma del Dipendente: se il collaboratore ha una firma precaricata (es. Santomauro),
+  // la disegna sulla riga; altrimenti lascia lo spazio per la firma a mano.
+  const signatureDataUrl = signatureDataUrlOverride || findWorkerSignature(workerName);
+  doc.text('Firma del Dipendente:', margin, y);
+  if (signatureDataUrl) {
+    try {
+      // Riga guida leggera sotto la firma
+      doc.setDrawColor(180, 185, 195);
+      doc.setLineWidth(0.3);
+      doc.line(margin + 42, y + 1, pageW - margin, y + 1);
+      // Immagine firma sopra la riga
+      const sigW = 48;
+      const sigH = 16;
+      doc.addImage(signatureDataUrl, 'PNG', margin + 44, y - 12, sigW, sigH);
+    } catch (err) {
+      doc.setDrawColor(180, 185, 195);
+      doc.line(margin + 42, y + 1, pageW - margin, y + 1);
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(9);
+      doc.setTextColor(100, 110, 125);
+      doc.text('(firma non disponibile in stampa)', margin + 44, y);
+    }
+  } else {
+    doc.text('_________________________________________', margin + 42, y);
+  }
   y += 18;
 
   doc.text('Firma del Responsabile: _______________________________________', margin, y);
