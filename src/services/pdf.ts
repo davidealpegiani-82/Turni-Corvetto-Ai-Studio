@@ -6,7 +6,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 import autoTable from 'jspdf-autotable';
 import { AppData, LeaveRequest, BranchEvent } from '../types/turni';
 import { findWorkerSignature } from '../assets/signatures';
-import { DAVIDE_SIGNATURE } from '../assets/davideSignature';;
+import { DAVIDE_SIGNATURE, isDavideAlpegiani } from '../assets/davideSignature';
 import { getWeekInfo, getWeekKey, localDateKey, formatCellShort } from './engine';
 import { CENTROEDILE_LOGO_BASE64 } from '../constants/logo';
 
@@ -644,48 +644,41 @@ export function buildLeaveRequestPDF(req: LeaveRequest, workerName: string, titl
   doc.setFontSize(11);
   doc.setTextColor(15, 23, 42);
 
-  // Firma del Dipendente: se il collaboratore ha una firma precaricata (es. Santomauro),
-  // la disegna sulla riga; altrimenti lascia lo spazio per la firma a mano.
-  const normalizedWorkerName = (workerName || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-  const signatureDataUrl = signatureDataUrlOverride || findWorkerSignature(workerName) || (normalizedWorkerName.includes('DAVIDE') || normalizedWorkerName.includes('ALPEGIANI') ? DAVIDE_SIGNATURE : null);
-  doc.text('Firma del Dipendente:', margin, y);
-  if (signatureDataUrl) {
-    try {
-      // Riga guida leggera sotto la firma
-      doc.setDrawColor(180, 185, 195);
-      doc.setLineWidth(0.3);
-      doc.line(margin + 42, y + 1, pageW - margin, y + 1);
-      // Immagine firma sopra la riga
-      const sigW = 48;
-      const sigH = 16;
-      doc.addImage(signatureDataUrl, 'PNG', margin + 44, y - 12, sigW, sigH);
-    } catch (err) {
-      doc.setDrawColor(180, 185, 195);
-      doc.line(margin + 42, y + 1, pageW - margin, y + 1);
-      doc.setFont('helvetica', 'italic');
-      doc.setFontSize(9);
-      doc.setTextColor(100, 110, 125);
-      doc.text('(firma non disponibile in stampa)', margin + 44, y);
+  // Firme:
+  // - Dipendente: firma precaricata del richiedente (Santomauro, Davide, …) se disponibile
+  // - Responsabile: firma di Davide Alpegiani su TUTTE le richieste, tranne le sue
+  //   (sulle sue richieste la firma del responsabile resta libera)
+  const isDavide = isDavideAlpegiani(workerName);
+  const employeeSignature =
+    signatureDataUrlOverride ||
+    findWorkerSignature(workerName) ||
+    (isDavide ? DAVIDE_SIGNATURE : null);
+
+  const drawSignatureLine = (label: string, dataUrl: string | null | undefined) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text(label, margin, y);
+    if (dataUrl) {
+      try {
+        doc.setDrawColor(180, 185, 195);
+        doc.setLineWidth(0.3);
+        doc.line(margin + 42, y + 1, pageW - margin, y + 1);
+        doc.addImage(dataUrl, 'PNG', margin + 44, y - 12, 48, 16);
+      } catch {
+        doc.text('_________________________________________', margin + 42, y);
+      }
+    } else {
+      doc.text('_________________________________________', margin + 42, y);
     }
-  } else {
-    doc.text('_________________________________________', margin + 42, y);
-  }
+  };
+
+  drawSignatureLine('Firma del Dipendente:', employeeSignature);
   y += 18;
 
-  doc.text('Firma del Responsabile:', margin, y);
-  if (!normalizedWorkerName.includes('DAVIDE') && !normalizedWorkerName.includes('ALPEGIANI')) {
-    try {
-      doc.addImage(DAVIDE_SIGNATURE, 'PNG', margin + 43, y - 12, 48, 16);
-      doc.setDrawColor(180, 185, 195);
-      doc.setLineWidth(0.3);
-      doc.line(margin + 42, y + 1, pageW - margin, y + 1);
-    } catch (err) {
-      doc.text('_______________________________________', margin + 42, y);
-    }
-  } else {
-    doc.text('_______________________________________', margin + 42, y);
-  }
-  y += 24; // Debitamente distanziato sotto alle firme
+  // Responsabile = Davide, tranne quando la richiesta è di Davide stesso
+  drawSignatureLine('Firma del Responsabile:', isDavide ? null : DAVIDE_SIGNATURE);
+  y += 24;
 
   const formattedRequestDate = formatDateItalian(req.requestDate || new Date().toISOString().slice(0, 10));
   doc.text(`Luogo e Data: ${req.place || 'Milano'}, ${formattedRequestDate}`, margin, y);
