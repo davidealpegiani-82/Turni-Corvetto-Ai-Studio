@@ -702,6 +702,7 @@ export default function App() {
           place: partialReq.place || 'Milano',
           requestDate: partialReq.requestDate || localDateKey(new Date()),
           syncTurns: partialReq.syncTurns ?? true,
+          autoSignatures: partialReq.autoSignatures ?? false,
           createdAt: new Date().toISOString()
         };
 

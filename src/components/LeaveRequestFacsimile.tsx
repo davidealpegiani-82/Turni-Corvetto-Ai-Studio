@@ -4,6 +4,8 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { LeaveRequest } from '../types/turni';
 import { CENTROEDILE_LOGO_BASE64 } from '../constants/logo';
 import { buildLeaveRequestPDF, formatDateItalian, formatHoursLabel } from '../services/pdf';
+import { findWorkerSignature } from '../assets/signatures';
+import { DAVIDE_SIGNATURE, isDavideAlpegiani } from '../assets/davideSignature';
 
 // Configurazione worker PDF.js compatibile con Vite
 try {
@@ -316,15 +318,20 @@ export const LeaveRequestA4Sheet: React.FC<{
           2. Firma del Responsabile (sotto alla firma del dipendente)
           3. Luogo e Data (spostato SOTTO alle firme debitamente distanziato) */}
       <div className="mt-8 pt-4 border-t border-slate-200 text-sm text-slate-900 space-y-6">
-        <div>
-          <span className="font-bold">Firma del Dipendente:</span>{' '}
-          <span className="inline-block border-b border-dotted border-slate-600 w-64 sm:w-80 ml-2 h-4 align-bottom" />
-        </div>
-
-        <div>
-          <span className="font-bold">Firma del Responsabile:</span>{' '}
-          <span className="inline-block border-b border-dotted border-slate-600 w-64 sm:w-80 ml-2 h-4 align-bottom" />
-        </div>
+        {([
+          ['Firma del Dipendente:', req.autoSignatures === true ? (findWorkerSignature(workerName) || (isDavideAlpegiani(workerName) ? DAVIDE_SIGNATURE : null)) : null],
+          ['Firma del Responsabile:', req.autoSignatures === true && !isDavideAlpegiani(workerName) ? DAVIDE_SIGNATURE : null],
+        ] as const).map(([label, signature]) => (
+          <div key={label} className="flex items-end gap-2">
+            <span className="font-bold shrink-0 pb-1">{label}</span>
+            {/* Spazio firma riservato e linea fissi, con o senza firma automatica */}
+            <span className="relative flex-1 h-14 border-b border-slate-500">
+              {signature && (
+                <img src={signature} alt="" className="absolute left-1 bottom-0 max-h-14 max-w-52 object-contain object-left-bottom" />
+              )}
+            </span>
+          </div>
+        ))}
 
         {/* Spostato SOTTO alle firme debitamente distanziato */}
         <div className="pt-6">

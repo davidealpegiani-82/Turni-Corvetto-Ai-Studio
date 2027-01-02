@@ -113,6 +113,8 @@ export interface LeaveRequest {
   place?: string;
   requestDate?: string;
   syncTurns?: boolean;
+  /** Se true, nel PDF vengono applicate le firme automatiche (dipendente e responsabile). Default: false. */
+  autoSignatures?: boolean;
   createdAt: string;
   turnsBefore?: Record<string, DayShift | null>;
   autoImpact?: Record<string, Record<string, { before: DayShift | null; after: DayShift | null }>>;

@@ -59,6 +59,8 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({
   const [place, setPlace] = useState(existing?.place || 'Milano');
   const [requestDate, setRequestDate] = useState(existing?.requestDate || localDateKey(new Date()));
   const [syncTurns, setSyncTurns] = useState(existing?.syncTurns ?? true);
+  // Firme automatiche nel PDF: scelta esplicita di Davide, default NON applicate.
+  const [autoSignatures, setAutoSignatures] = useState(existing?.autoSignatures ?? false);
 
   // Sincronizza stato all'apertura o cambio id
   useEffect(() => {
@@ -77,6 +79,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({
       setPlace(existing.place || 'Milano');
       setRequestDate(existing.requestDate || localDateKey(new Date()));
       setSyncTurns(existing.syncTurns ?? true);
+      setAutoSignatures(existing.autoSignatures ?? false);
     } else {
       setWorkerId(defaultWorkerId || appData.workers[0]?.id || '');
       setTipo(defaultTipo || 'Ferie');
@@ -93,6 +96,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({
       setPlace('Milano');
       setRequestDate(localDateKey(new Date()));
       setSyncTurns(true);
+      setAutoSignatures(false);
     }
   }, [leaveId, defaultWorkerId, defaultDate, defaultTipo, defaultFromTime, defaultToTime, defaultNote, existing]);
 
@@ -149,6 +153,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({
       place,
       requestDate,
       syncTurns,
+      autoSignatures,
       createdAt: existing?.createdAt || new Date().toISOString()
     };
   };
@@ -177,7 +182,8 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({
       status,
       place,
       requestDate,
-      syncTurns
+      syncTurns,
+      autoSignatures
     });
     onClose();
   };
@@ -398,6 +404,28 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({
           />
           <span>Aggiorna automaticamente i turni settimanali se la richiesta è approvata</span>
         </label>
+
+        {/* Scelta firme automatiche nel PDF */}
+        <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-800/60 border border-slate-700">
+          <div>
+            <div className="text-xs font-bold text-white">Firme automatiche nel PDF</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">
+              {autoSignatures
+                ? 'Nel PDF compaiono la firma del dipendente e la tua come responsabile.'
+                : 'Nel PDF le righe firma restano vuote, da firmare a mano.'}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoSignatures}
+            aria-label="Applica firme automatiche nel PDF"
+            onClick={() => setAutoSignatures(!autoSignatures)}
+            className={`relative shrink-0 w-12 h-7 rounded-full transition cursor-pointer ${autoSignatures ? 'bg-blue-600' : 'bg-slate-600'}`}
+          >
+            <span className={`absolute top-1 w-5 h-5 rounded-full bg-white transition-all ${autoSignatures ? 'left-6' : 'left-1'}`} />
+          </button>
+        </div>
 
         {/* Azioni Modale in fondo alla richiesta */}
         <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
