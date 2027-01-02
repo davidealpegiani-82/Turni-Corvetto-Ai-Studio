@@ -644,41 +644,57 @@ export function buildLeaveRequestPDF(req: LeaveRequest, workerName: string, titl
   doc.setFontSize(11);
   doc.setTextColor(15, 23, 42);
 
-  // Firme:
-  // - Dipendente: firma precaricata del richiedente (Santomauro, Davide, …) se disponibile
-  // - Responsabile: firma di Davide Alpegiani su TUTTE le richieste, tranne le sue
+  // Firme automatiche: applicate SOLO se Davide lo ha scelto in inserimento
+  // (req.autoSignatures === true; default: nessuna firma, righe da firmare a mano).
+  // - Dipendente: firma precaricata del richiedente se disponibile
+  // - Responsabile: firma di Davide Alpegiani, tranne sulle sue richieste
   //   (sulle sue richieste la firma del responsabile resta libera)
+  const applySignatures = req.autoSignatures === true;
   const isDavide = isDavideAlpegiani(workerName);
-  const employeeSignature =
-    signatureDataUrlOverride ||
-    findWorkerSignature(workerName) ||
-    (isDavide ? DAVIDE_SIGNATURE : null);
+  const employeeSignature = applySignatures
+    ? signatureDataUrlOverride ||
+      findWorkerSignature(workerName) ||
+      (isDavide ? DAVIDE_SIGNATURE : null)
+    : null;
+  const managerSignature = applySignatures && !isDavide ? DAVIDE_SIGNATURE : null;
 
+  // Layout fisso e identico con o senza firma automatica:
+  // etichetta, spazio riservato alla firma (14 mm sopra la linea) e linea
+  // restano sempre nella stessa posizione e con la stessa lunghezza.
+  const SIGNATURE_BOX = { x: margin + 44, width: 52, height: 14 };
   const drawSignatureLine = (label: string, dataUrl: string | null | undefined) => {
+    const lineY = y + 1;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(11);
     doc.setTextColor(15, 23, 42);
     doc.text(label, margin, y);
+    doc.setDrawColor(150, 158, 172);
+    doc.setLineWidth(0.3);
+    doc.line(margin + 42, lineY, pageW - margin, lineY);
     if (dataUrl) {
       try {
-        doc.setDrawColor(180, 185, 195);
-        doc.setLineWidth(0.3);
-        doc.line(margin + 42, y + 1, pageW - margin, y + 1);
-        doc.addImage(dataUrl, 'PNG', margin + 44, y - 12, 48, 16);
+        // Proporzioni originali rispettate (niente stiramenti):
+        // la firma sta nel box riservato, appoggiata sulla linea.
+        const props = doc.getImageProperties(dataUrl);
+        const ratio = props.width / props.height;
+        let w = SIGNATURE_BOX.width;
+        let h = w / ratio;
+        if (h > SIGNATURE_BOX.height) {
+          h = SIGNATURE_BOX.height;
+          w = h * ratio;
+        }
+        doc.addImage(dataUrl, 'PNG', SIGNATURE_BOX.x, lineY - h, w, h);
       } catch {
-        doc.text('_________________________________________', margin + 42, y);
+        // Se l'immagine non è leggibile, resta la linea vuota da firmare a mano.
       }
-    } else {
-      doc.text('_________________________________________', margin + 42, y);
     }
   };
 
   drawSignatureLine('Firma del Dipendente:', employeeSignature);
-  y += 18;
+  y += 22;
 
-  // Responsabile = Davide, tranne quando la richiesta è di Davide stesso
-  drawSignatureLine('Firma del Responsabile:', isDavide ? null : DAVIDE_SIGNATURE);
-  y += 24;
+  drawSignatureLine('Firma del Responsabile:', managerSignature);
+  y += 26;
 
   const formattedRequestDate = formatDateItalian(req.requestDate || new Date().toISOString().slice(0, 10));
   doc.text(`Luogo e Data: ${req.place || 'Milano'}, ${formattedRequestDate}`, margin, y);
