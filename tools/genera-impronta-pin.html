@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genera impronta PIN — Turni Corvetto</title>
+<style>
+  body { font-family: system-ui, sans-serif; background:#090d16; color:#e2e8f0; margin:0; padding:24px; }
+  main { max-width:520px; margin:0 auto; background:#0f172a; border:1px solid #334155; border-radius:20px; padding:24px; }
+  h1 { font-size:20px; margin:0 0 8px; } p { color:#cbd5e1; line-height:1.5; font-size:14px; }
+  label { display:block; margin:16px 0 6px; font-size:14px; }
+  input { width:100%; box-sizing:border-box; font-size:24px; letter-spacing:8px; text-align:center; padding:12px; border-radius:12px; border:1px solid #475569; background:#020617; color:#fff; }
+  button { width:100%; margin-top:16px; padding:14px; border:0; border-radius:12px; background:#2563eb; color:#fff; font-size:16px; font-weight:700; }
+  button:disabled { opacity:.5; } textarea { width:100%; box-sizing:border-box; min-height:190px; margin-top:16px; border-radius:12px; border:1px solid #475569; background:#020617; color:#a5f3fc; padding:12px; font-family:ui-monospace, monospace; font-size:12px; }
+  .err { color:#fca5a5; } .ok { color:#86efac; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Genera l’impronta del tuo PIN</h1>
+  <p>Questa pagina funziona solo sul tuo dispositivo: non invia nulla in rete, non salva il PIN e non lo mostra. Digita il PIN di 4 cifre che vuoi usare per Turni Corvetto, confermalo, poi copia il blocco generato e incollalo in chat. <strong>Non incollare mai il PIN in chiaro.</strong></p>
+  <label for="pin">PIN di 4 cifre</label>
+  <input id="pin" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]*" type="password">
+  <label for="pin2">Conferma PIN</label>
+  <input id="pin2" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]*" type="password">
+  <button id="go" type="button">Genera impronta</button>
+  <p id="msg" role="alert"></p>
+  <textarea id="out" readonly placeholder="Qui comparirà il blocco da copiare (salt + hash, senza il PIN)."></textarea>
+  <button id="copy" type="button" disabled>Copia blocco</button>
+</main>
+<script>
+const ITERATIONS = 600000;
+const $ = (id) => document.getElementById(id);
+const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
+for (const id of ['pin','pin2']) {
+  $(id).addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g,'').slice(0,4); });
+}
+$('go').addEventListener('click', async () => {
+  const pin = $('pin').value, pin2 = $('pin2').value, msg = $('msg');
+  msg.className = 'err'; $('out').value = ''; $('copy').disabled = true;
+  if (!/^\d{4}$/.test(pin)) { msg.textContent = 'Il PIN deve avere esattamente 4 cifre.'; return; }
+  if (pin !== pin2) { msg.textContent = 'I due PIN non coincidono.'; return; }
+  if (!crypto?.subtle) { msg.textContent = 'Questo browser non supporta la crittografia necessaria. Prova con Chrome aggiornato.'; return; }
+  $('go').disabled = true; msg.className = ''; msg.textContent = 'Generazione in corso…';
+  try {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name:'PBKDF2', hash:'SHA-256', salt, iterations: ITERATIONS }, key, 256);
+    const hash = new Uint8Array(bits);
+    $('out').value =
+`export const PIN_CONFIG: PinConfig | null = {
+  version: 1,
+  algorithm: 'PBKDF2-SHA256',
+  iterations: ${ITERATIONS},
+  salt: '${b64(salt)}',
+  hash: '${b64(hash)}',
+};`;
+    $('pin').value = ''; $('pin2').value = '';
+    $('copy').disabled = false;
+    msg.className = 'ok';
+    msg.textContent = 'Fatto. Copia il blocco qui sotto e incollalo in chat: contiene solo salt e hash, non il PIN.';
+  } catch (e) {
+    msg.textContent = 'Errore durante la generazione. Riprova.';
+  } finally { $('go').disabled = false; }
+});
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('out').value); $('msg').className='ok'; $('msg').textContent='Blocco copiato. Ora incollalo in chat.'; }
+  catch { $('out').select(); $('msg').textContent='Seleziona e copia manualmente il blocco.'; }
+});
+</script>
+</body>
+</html>

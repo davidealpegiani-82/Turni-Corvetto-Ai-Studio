@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Users, Settings, Activity, Download, Upload, Radio, ChevronRight, RefreshCw } from 'lucide-react';
+import { X, Users, Settings, Activity, Download, Upload, Radio, ChevronRight, RefreshCw, Lock } from 'lucide-react';
 
 interface ToolsMenuModalProps {
   isOpen: boolean;
@@ -95,6 +95,21 @@ export const ToolsMenuModal: React.FC<ToolsMenuModalProps> = ({
             </div>
             <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-purple-400" />
           </button>
+
+          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-1 pt-2">
+            Accesso
+          </div>
+
+          <div className="grid grid-cols-1 gap-2">
+            <button
+              onClick={() => { window.dispatchEvent(new Event('turni:pin-lock')); onClose(); }}
+              className="p-3 rounded-2xl bg-slate-800/80 border border-slate-700 hover:border-amber-500 hover:bg-slate-800 text-left transition"
+            >
+              <Lock className="w-4 h-4 text-amber-400 mb-1" />
+              <div className="font-bold text-white text-xs">Blocca ora</div>
+              <div className="text-[10px] text-slate-400">Richiedi subito il PIN unico di accesso</div>
+            </button>
+          </div>
 
           <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-1 pt-2">
             Integrità & Backup Dati
